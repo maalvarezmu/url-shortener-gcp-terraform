@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Estilo (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias de desarrollo
+        run: pip install -r app/requirements-dev.txt
+      - name: Revisar estilo
+        run: ruff check app/
+
+  test:
+    name: Pruebas (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependencias de desarrollo
+        run: pip install -r app/requirements-dev.txt
+      - name: Pruebas del backend
+        run: pytest
+        working-directory: app/backend
+      - name: Pruebas del frontend
+        run: pytest
+        working-directory: app/frontend
+
+  security:
+    name: Vulnerabilidades (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar pip-audit
+        run: pip install pip-audit==2.7.3
+      - name: Auditar dependencias del backend
+        run: pip-audit -r app/backend/requirements.txt
+      - name: Auditar dependencias del frontend
+        run: pip-audit -r app/frontend/requirements.txt
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar pack (buildpacks CLI)
+        run: |
+          curl -sSL "https://github.com/buildpacks/pack/releases/download/v0.40.7/pack-v0.40.7-linux.tgz" \
+            | sudo tar -C /usr/local/bin/ --no-same-owner -xzv pack
+      - name: Construir imagen del backend con buildpacks
+        run: pack build backend-ci --path app/backend --builder gcr.io/buildpacks/builder:google-22
+      - name: Construir imagen del frontend con buildpacks
+        run: pack build frontend-ci --path app/frontend --builder gcr.io/buildpacks/builder:google-22
